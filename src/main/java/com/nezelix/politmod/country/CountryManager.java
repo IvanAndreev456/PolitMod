@@ -1,21 +1,28 @@
 package com.nezelix.politmod.country;
 
-import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.context.CommandContext;
-import com.nezelix.politmod.requests.JoinRequest;
+import com.nezelix.politmod.pendings.InviteRequest;
+import com.nezelix.politmod.permissionsandroles.PlayerPermission;
+import com.nezelix.politmod.permissionsandroles.PlayerRole;
+import com.nezelix.politmod.pendings.JoinRequest;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 
 import java.util.*;
+import java.util.List;
 
 public class CountryManager {
 
     private Map<UUID, Country> countries = new HashMap<>();
-    private Map<UUID, JoinRequest> joinRequests = new HashMap<>();
+    private List<JoinRequest> joinRequests = new ArrayList<>();
+    private List<InviteRequest> inviteRequests = new ArrayList<>();
 
-    public Country createCountry(String name, UUID owner) {
-        Country country = new Country(name, owner);
+    public void addCountry(Country country) {
+        countries.put(country.getID(), country);
+    }
+
+    public Country createCountry(UUID uuid, String name, UUID owner) {
+        Country country = new Country(uuid, name, owner);
         countries.put(country.getID(), country);
         return country;
     }
@@ -117,7 +124,7 @@ public class CountryManager {
                     .map(profile -> profile.getName())
                     .orElse("Unknown");
 
-            result.append(name + " ,");
+            result.append(name + ", ");
         }
 
         result.delete(result.length()-2, result.length());
@@ -125,19 +132,59 @@ public class CountryManager {
         return result.toString();
     }
 
-    public void createJoinRequest(UUID playerUUID, UUID countryUUID) {
-        joinRequests.put(
-                getCountry(countryUUID).getOwner(), new JoinRequest(playerUUID, countryUUID)
+    public void createJoinRequest(UUID playerUUID, UUID countryUUID, long expiresAt) {
+        deleteExpiredJoinRequests();
+
+        if (hasJoinRequest(playerUUID, countryUUID)) {
+            return;
+        }
+
+        joinRequests.add(
+                new JoinRequest(playerUUID, countryUUID, expiresAt)
         );
     }
 
-    public Map<UUID, JoinRequest> getJoinRequests() {
+    public void createInviteRequest(UUID playerUUID, UUID countryUUID, long expiresAt) {
+        deleteExpiredInviteRequests();
+
+        if (hasInviteRequest(playerUUID, countryUUID)) {
+            return;
+        }
+
+        inviteRequests.add(
+                new InviteRequest(playerUUID, countryUUID, expiresAt)
+        );
+    }
+
+    public List<JoinRequest> getJoinRequests() {
         return joinRequests;
     }
 
+    public List<InviteRequest> getInviteRequests() {
+        return inviteRequests;
+    }
+
+    public InviteRequest getInviteRequest(UUID playerUUID, UUID countryUUID) {
+        for (InviteRequest x : inviteRequests) {
+            if (x.getPlayerUUID().equals(playerUUID) && x.getCountryUUID().equals(countryUUID)) {
+                return x;
+            }
+        }
+
+        return null;
+    }
+
     public void deleteJoinRequest(UUID playerUUID, UUID countryUUID) {
-        joinRequests.remove(
-                getCountry(countryUUID).getOwner(), new JoinRequest(playerUUID, countryUUID)
+        joinRequests.removeIf(request ->
+                request.getPlayerUUID().equals(playerUUID)
+                        && request.getCountryUUID().equals(countryUUID)
+        );
+    }
+
+    public void deleteInviteRequest(UUID playerUUID, UUID countryUUID) {
+        inviteRequests.removeIf(request ->
+                request.getPlayerUUID().equals(playerUUID)
+                        && request.getCountryUUID().equals(countryUUID)
         );
     }
 
@@ -151,7 +198,99 @@ public class CountryManager {
         return null;
     }
 
-    public void createInviteRequest(UUID invitedUUID, UUID countryUUID, UUID inviterUUID) {
+    public Country getCountryByPlayer(UUID playerUUID) {
+        for(Country country : countries.values()) {
+            if (country.getMembers().keySet().contains(playerUUID)) {
+                return country;
+            }
+        }
+
+        return null;
+    }
+
+    public boolean isInCountry(UUID playerUUID) {
+        for (Country country : countries.values()) {
+            if (country.getMembers().keySet().contains(playerUUID)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public int isValidCountryName(String countryName) {
+
+        if (countryName == null) return 2;
+
+        countryName = countryName.trim();
+
+        for (Country country : countries.values()) {
+            if (country.getName().trim().equalsIgnoreCase(countryName)) {
+                return 1;
+            }
+        }
+
+        if (countryName.length() < 3) return 3;
+        if (countryName.length() > 24) return 4;
+
+        if (!countryName.matches("[\\p{L} -]+")) return 5;
+
+        if (countryName.contains("  ")) return 6;
+
+        return 0;
 
     }
+
+    public boolean hasPermission(UUID playerUUID, PlayerPermission permission) {
+
+        Country country = getCountryByPlayer(playerUUID);
+
+        if (country == null) {
+            return false;
+        }
+
+        PlayerRole role = country.getRole(playerUUID);
+
+        if (role == null) {
+            return false;
+        }
+
+        return role.hasPermission(permission);
+
+    }
+
+    public boolean hasJoinRequest(UUID playerUUID, UUID countryUUID) {
+        deleteExpiredJoinRequests();
+
+        for (JoinRequest request : joinRequests) {
+            if (request.getPlayerUUID().equals(playerUUID)
+                    && request.getCountryUUID().equals(countryUUID)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public boolean hasInviteRequest(UUID playerUUID, UUID countryUUID) {
+        deleteExpiredInviteRequests();
+
+        for (InviteRequest request: inviteRequests) {
+            if (request.getPlayerUUID().equals(playerUUID)
+                    && request.getCountryUUID().equals(countryUUID)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void deleteExpiredInviteRequests() {
+        inviteRequests.removeIf(InviteRequest::isExpired);
+    }
+
+    private void deleteExpiredJoinRequests() {
+        joinRequests.removeIf(JoinRequest::isExpired);
+    }
+
 }

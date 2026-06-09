@@ -1,0 +1,17 @@
+package com.nezelix.politmod.permissionsandroles;
+
+public enum PlayerPermission {
+    COUNTRY_CREATE,
+    COUNTRY_DISBAND,
+    COUNTRY_JOIN,
+    COUNTRY_LEAVE,
+    COUNTRY_REQUEST,
+    COUNTRY_KICK,
+    COUNTRY_TRANSFER,
+    COUNTRY_ROLE_MANAGE,
+    COUNTRY_INVITE,
+    COUNTRY_CLAIM,
+    COUNTRY_UNCLAIM,
+    COUNTRY_BORDERS_COLOR,
+    COUNTRY_REQUESTS
+}

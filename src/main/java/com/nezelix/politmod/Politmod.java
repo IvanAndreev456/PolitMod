@@ -1,6 +1,8 @@
 package com.nezelix.politmod;
 
 import com.mojang.logging.LogUtils;
+import com.nezelix.politmod.borders.BorderEvents;
+import com.nezelix.politmod.borders.TerritoryEvents;
 import com.nezelix.politmod.commands.PMCommands;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -80,23 +82,17 @@ public class Politmod {
         NeoForge.EVENT_BUS.register(this);
 
         NeoForge.EVENT_BUS.register(new PMCommands());
+        NeoForge.EVENT_BUS.register(new BorderEvents());
+        NeoForge.EVENT_BUS.register(new TerritoryEvents());
 
         // Register the item to a creative tab
 //        modEventBus.addListener(this::addCreative);
 
         // Register our mod's ModConfigSpec so that FML can create and load the config file for us
-        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
-        // Some common setup code
-        LOGGER.info("HELLO FROM COMMON SETUP");
-
-        if (Config.logDirtBlock) LOGGER.info("DIRT BLOCK >> {}", BuiltInRegistries.BLOCK.getKey(Blocks.DIRT));
-
-        LOGGER.info(Config.magicNumberIntroduction + Config.magicNumber);
-
-        Config.items.forEach((item) -> LOGGER.info("ITEM >> {}", item.toString()));
+        LOGGER.info("PolitMod common setup");
     }
 
     // Add the example block item to the building blocks tab

@@ -1,7 +1,8 @@
 package com.nezelix.politmod.country;
 
+import com.nezelix.politmod.permissionsandroles.PlayerRole;
 import net.minecraft.world.level.ChunkPos;
-import net.neoforged.neoforge.event.level.NoteBlockEvent;
+import org.joml.Vector3f;
 
 import java.util.*;
 
@@ -13,10 +14,11 @@ public class Country {
     private Map<UUID, PlayerRole> members;
     private Set<ChunkPos> claims;
     private double balance;
+    private Vector3f color;
 
-    public Country(String name, UUID owner) {
+    public Country(UUID id, String name, UUID owner) {
 
-        this.id = UUID.randomUUID();
+        this.id = id;
 
         this.name = name;
 
@@ -28,6 +30,8 @@ public class Country {
         this.claims = new HashSet<>();
 
         this.balance = 0;
+
+        this.color = null;
 
     }
 
@@ -73,8 +77,16 @@ public class Country {
 
     // Citizens
 
+    public void addMember (UUID playerUUID, PlayerRole role) {
+        members.put(playerUUID, role);
+    }
+
     public void addCitizen(UUID playerUUID) {
         members.put(playerUUID, PlayerRole.CITIZEN);
+    }
+
+    public void removeMember(UUID playerUUID) {
+        members.remove(playerUUID);
     }
 
     public void removeCitizen(UUID playerUUID) {
@@ -91,7 +103,6 @@ public class Country {
 
     public boolean hasRole(UUID playerUUID, PlayerRole role) {
         return members.get(playerUUID) == role;
-
     }
 
     // Claims
@@ -104,4 +115,11 @@ public class Country {
         claims.remove(chunk);
     }
 
+    public Vector3f getVector3f() {
+        return color;
+    }
+
+    public void setVector3f(Vector3f newColor) {
+        this.color = newColor;
+    }
 }
